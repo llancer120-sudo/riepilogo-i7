@@ -275,9 +275,69 @@ i.d-gym { background: var(--gym); } i.d-run { background: var(--run); }
 @media (prefers-reduced-motion: reduce) { .sheet-card { animation: none; } button.tile:active { transform: none; } }
 @media (max-width: 380px) { nav button { font-size: 1rem; } .tile .v { font-size: 1.4rem; } .log.log3 { grid-template-columns: 1fr 1fr; } .types button { font-size: .85rem; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* Sfondo (2/12/2026): uno diverso per sezione. Palestra = manubrio e strisce di forza,
+   Corsa = corsie della pista e cronometro, Cibo = mela e puntini, Stats = carta millimetrata e grafico.
+   Solo CSS e SVG disegnati qui: niente immagini esterne, funziona offline. */
+body {
+  --accent2: #2F8FD0;
+  --pat: repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, transparent) 0 3px, transparent 3px 26px);
+  --pat-fade: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / .5) 40%, transparent 75%);
+  --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M1 10h2V7.5A1.5 1.5 0 0 1 4.5 6h1A1.5 1.5 0 0 1 7 7.5V11h10V7.5A1.5 1.5 0 0 1 18.5 6h1A1.5 1.5 0 0 1 21 7.5V10h2v4h-2v2.5a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5V13H7v3.5A1.5 1.5 0 0 1 5.5 18h-1A1.5 1.5 0 0 1 3 16.5V14H1z'/%3E%3C/svg%3E");
+  --ico-rot: -35deg;
+  --ico-r: -6%;
+}
+body[data-sec="corsa"] {
+  --accent2: #E0457B;
+  --pat: repeating-radial-gradient(ellipse 120% 60% at 50% 115%, transparent 0 30px, color-mix(in srgb, var(--accent) 16%, transparent) 30px 32px);
+  --pat-fade: linear-gradient(to top, #000 0%, rgb(0 0 0 / .5) 35%, transparent 70%);
+  --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M9 0h6v2H9zM11 1.5h2V4h-2zM18.4 4.6l1.4-1.4 1.4 1.4-1.4 1.4zM12 4a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM11 8h2v6h-2z'/%3E%3C/svg%3E");
+  --ico-rot: 12deg;
+  --ico-r: -16%;
+}
+body[data-sec="cibo"] {
+  --accent2: #E0A82E;
+  --pat: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent) 2px, transparent 2.6px) 0 0 / 22px 22px;
+  --pat-fade: radial-gradient(ellipse 90% 70% at 0% 0%, #000 0%, transparent 70%);
+  --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.5 7.2c-1.6 0-2.7.9-4.5.9s-2.9-.9-4.5-.9C4.6 7.2 3 9.8 3 12.8 3 17 6 22 8.5 22c1.3 0 2-.7 3.5-.7s2.2.7 3.5.7C18 22 21 17 21 12.8c0-3-1.6-5.6-4.5-5.6zM12.2 6.6C12 4.3 13.7 2.2 16 2c.2 2.3-1.5 4.4-3.8 4.6z'/%3E%3C/svg%3E");
+  --ico-rot: -10deg;
+  --ico-r: -16%;
+}
+body[data-sec="stats"] {
+  --accent2: #3CC4A3;
+  --pat: linear-gradient(color-mix(in srgb, var(--accent) 11%, transparent) 1px, transparent 1px) 0 0 / 24px 24px,
+         linear-gradient(90deg, color-mix(in srgb, var(--accent) 11%, transparent) 1px, transparent 1px) 0 0 / 24px 24px;
+  --pat-fade: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / .6) 45%, transparent 85%);
+  --ico: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 21h20v2H2zM4 13h3.5v7H4zm5.25-4h3.5v11h-3.5zM14.5 11h3.5v9h-3.5zM19 5h3v15h-3zM3 9.5 9 4l5 3.5L20.5 1l1.1 1.1L14.2 9.6l-5-3.5-5.1 4.6z'/%3E%3C/svg%3E");
+  --ico-rot: 0deg;
+  --ico-r: -16%;
+}
+#sfondo { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+#sfondo i { position: absolute; display: block; }
+#sfondo .s-glow { inset: -20%;
+  background: radial-gradient(ellipse 60% 42% at 88% 14%, color-mix(in srgb, var(--accent) 48%, transparent), transparent 70%),
+              radial-gradient(ellipse 55% 40% at 8% 90%, color-mix(in srgb, var(--accent2) 38%, transparent), transparent 70%),
+              radial-gradient(ellipse 40% 30% at 12% 40%, color-mix(in srgb, var(--accent2) 16%, transparent), transparent 70%);
+  animation: sfondoGira 22s ease-in-out infinite alternate; }
+#sfondo .s-pat { inset: 0; background: var(--pat); -webkit-mask-image: var(--pat-fade); mask-image: var(--pat-fade); }
+#sfondo .s-ico { width: min(78vw, 460px); aspect-ratio: 1; right: var(--ico-r); top: -2%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2)); opacity: .2;
+  -webkit-mask: var(--ico) center / contain no-repeat; mask: var(--ico) center / contain no-repeat;
+  transform: rotate(var(--ico-rot)); animation: sfondoEntra .45s ease-out; }
+@media (min-width: 700px) { #sfondo .s-ico { right: 2%; } }
+@media (prefers-color-scheme: dark) { #sfondo .s-ico { opacity: .24; } }
+@keyframes sfondoGira { to { transform: translate(-4%, 3%) scale(1.06); } }
+@keyframes sfondoEntra { from { opacity: 0; transform: rotate(var(--ico-rot)) scale(.92); } }
+.wrap { position: relative; z-index: 1; }
+nav, body::before { background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.card, .panel, .tile { background: color-mix(in srgb, var(--card) 80%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 8px 22px -12px color-mix(in srgb, var(--accent) 45%, transparent); }
+nav button:not([aria-selected="true"]), .datebtn { background: color-mix(in srgb, var(--card) 80%, transparent); }
+@media (prefers-reduced-motion: reduce) { #sfondo .s-glow, #sfondo .s-ico { animation: none; } }
 </style>
 </head>
 <body>
+<div id="sfondo" aria-hidden="true"><i class="s-glow"></i><i class="s-pat"></i><i class="s-ico" id="sfondoIco"></i></div>
 <div class="wrap">
   <header>
     <h1>Allenamento</h1>
@@ -476,6 +536,10 @@ const DOW_FULL = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "
 const MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 function longDate(k) { const [y, m, d] = k.split("-").map(Number); return DOW_FULL[weekday(k)] + " " + d + " " + MONTHS[m - 1] + (y !== new Date().getFullYear() ? " " + y : ""); }
 function render() {
+  if (document.body.dataset.sec !== tab) { // cambio sezione: il disegno dello sfondo rientra
+    const ico = $("sfondoIco");
+    if (ico) { ico.style.animation = "none"; void ico.offsetWidth; ico.style.animation = ""; }
+  }
   document.body.dataset.sec = tab;
   const dk = dateEl.value;
   $("dateLabel").textContent = (dk === todayKey() ? "Oggi" : DOW[weekday(dk)]) + " " + fmtDate(dk);
