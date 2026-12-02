@@ -334,10 +334,31 @@ nav, body::before { background: color-mix(in srgb, var(--bg) 78%, transparent); 
   box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 8px 22px -12px color-mix(in srgb, var(--accent) 45%, transparent); }
 nav button:not([aria-selected="true"]), .datebtn { background: color-mix(in srgb, var(--card) 80%, transparent); }
 @media (prefers-reduced-motion: reduce) { #sfondo .s-glow, #sfondo .s-ico { animation: none; } }
+
+/* Palestra = "ghisa": foto scura (generata con l'AI, nostra) di bilanciere, dischi e manubri,
+   sempre in tema scuro anche se il telefono è in modalità chiara. */
+body:not([data-sec]), body[data-sec="palestra"] {
+  --bg: #0D0D0C; --card: #1B1A17; --fg: #EFEBE5; --muted: #ABA397; --line: #3A352E;
+  --accent: #3CC4A3; --accent-ink: #062018; --accent-soft: #173A32;
+  --gym: #3CC4A3; --run: #9B86FF; --food: #EE8A52; --water: #6FB2EA; --ok: #5FC48A; --err: #F2827A;
+  color-scheme: dark;
+}
+#sfondo .s-foto { inset: 0; display: none; background:
+    linear-gradient(to bottom, rgb(13 13 12 / 0) 0%, rgb(13 13 12 / .18) 40%, rgb(13 13 12 / .5) 75%, rgb(13 13 12 / .7) 100%),
+    url("sfondi/palestra.jpg") center top / cover no-repeat, #0D0D0C;
+  animation: sfondoEntra2 .5s ease-out; }
+@keyframes sfondoEntra2 { from { opacity: 0; } }
+body:not([data-sec]) #sfondo .s-foto, body[data-sec="palestra"] #sfondo .s-foto { display: block; }
+body:not([data-sec]) #sfondo :is(.s-glow, .s-pat, .s-ico), body[data-sec="palestra"] #sfondo :is(.s-glow, .s-pat, .s-ico) { display: none; }
+body[data-sec="palestra"] :is(.card, .panel, .tile) { background: rgb(20 19 17 / .5); border-color: rgb(255 255 255 / .12); -webkit-backdrop-filter: blur(6px) saturate(1.2); backdrop-filter: blur(6px) saturate(1.2); box-shadow: 0 8px 24px -10px rgb(0 0 0 / .8); }
+body[data-sec="palestra"] .log input { background: rgb(10 10 9 / .7); }
+body[data-sec="palestra"] .sub, body[data-sec="palestra"] .prev, body[data-sec="palestra"] .status { color: #C9C1B5; }
+body[data-sec="palestra"] h1 { text-shadow: 0 2px 12px rgb(0 0 0 / .7); }
+body[data-sec="palestra"] .help { color: #C9C1B5; text-shadow: 0 1px 6px rgb(0 0 0 / .8); }
 </style>
 </head>
 <body>
-<div id="sfondo" aria-hidden="true"><i class="s-glow"></i><i class="s-pat"></i><i class="s-ico" id="sfondoIco"></i></div>
+<div id="sfondo" aria-hidden="true"><i class="s-foto"></i><i class="s-glow"></i><i class="s-pat"></i><i class="s-ico" id="sfondoIco"></i></div>
 <div class="wrap">
   <header>
     <h1>Allenamento</h1>

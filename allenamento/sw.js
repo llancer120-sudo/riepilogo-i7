@@ -1,6 +1,6 @@
 // Keeps the app usable offline. Bump VERSION when the app files change.
-const VERSION = "allenamento-20261202200527";
-const CORE = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const VERSION = "allenamento-20261202200904";
+const CORE = ["./", "index.html", "config.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "sfondi/palestra.jpg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
