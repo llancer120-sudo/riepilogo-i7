@@ -640,7 +640,8 @@
           <p class="rp-sub">Il consiglio del giro per ogni sezione. Claude non si candida mai: lo fai tu.</p>
         </div>
         <ol class="rp-todo-list">
-          <li class="rp-todo"><span class="rp-pill rp-ok">Italia</span><div><strong data-draw="consiglio" data-sezione="Italia" data-source="offerte">—</strong><p>RAL da 35.000 €, meglio assunzione diretta.</p></div></li>
+          <li class="rp-todo"><span class="rp-pill rp-ok">Gestione</span><div><strong data-draw="consiglio" data-sezione="Gestione" data-source="offerte">—</strong><p>Meccanica con progetti e clienti: Project, Application, AIT, Commissioning Engineer all'estero.</p></div></li>
+          <li class="rp-todo"><span class="rp-pill rp-ok">Italia</span><div><strong data-draw="consiglio" data-sezione="Italia" data-source="offerte">—</strong><p>Dal 2/12 solo se porta all'estero.</p></div></li>
           <li class="rp-todo"><span class="rp-pill rp-ok">Estero</span><div><strong data-draw="consiglio" data-sezione="Estero" data-source="offerte">—</strong><p>UE, Svizzera e Norvegia, con l'inglese al lavoro.</p></div></li>
           <li class="rp-todo"><span class="rp-pill rp-ok">Spazio</span><div><strong data-draw="consiglio" data-sezione="Spazio" data-source="offerte">—</strong><p>Spazio, difesa, motorsport, robotica e altri lavori di frontiera.</p></div></li>
         </ol>
@@ -660,11 +661,23 @@
         <p class="rp-sub">Solo quelle alla tua portata, con RAL, esperienza chiesta e perché sono adatte. Clicca il ruolo per aprire l'annuncio.</p>
       </div>
       <nav class="rp-tabs rp-subtabs" role="tablist" aria-label="Sezioni del lavoro">
-        <button class="rp-tab" role="tab" id="sub-italia" data-sotto="italia" aria-controls="lavoro-italia" aria-selected="true">Italia (RAL ≥35k) <span class="rp-count" data-draw="conta-offerte" data-sezione="Italia" data-source="offerte">—</span></button>
+        <button class="rp-tab" role="tab" id="sub-gestione" data-sotto="gestione" aria-controls="lavoro-gestione" aria-selected="true">Con gestione <span class="rp-count" data-draw="conta-offerte" data-sezione="Gestione" data-source="offerte">—</span></button>
+        <button class="rp-tab" role="tab" id="sub-italia" data-sotto="italia" aria-controls="lavoro-italia" aria-selected="false">Italia (RAL ≥35k) <span class="rp-count" data-draw="conta-offerte" data-sezione="Italia" data-source="offerte">—</span></button>
         <button class="rp-tab" role="tab" id="sub-estero" data-sotto="estero" aria-controls="lavoro-estero" aria-selected="false">Estero <span class="rp-count" data-draw="conta-offerte" data-sezione="Estero" data-source="offerte">—</span></button>
         <button class="rp-tab" role="tab" id="sub-spazio" data-sotto="spazio" aria-controls="lavoro-spazio" aria-selected="false">Spazio e lavori fighi <span class="rp-count" data-draw="conta-offerte" data-sezione="Spazio" data-source="offerte">—</span></button>
       </nav>
-      <div class="rp-sec" id="lavoro-italia" role="tabpanel" aria-labelledby="sub-italia">
+      <div class="rp-sec" id="lavoro-gestione" role="tabpanel" aria-labelledby="sub-gestione">
+        <p class="rp-sub">Dal 2/12/2026: meccanica con gestione di progetti e clienti (Project Engineer, Technical Project Manager, Application, AIT, Commissioning/Field Engineer), all'estero e in settori che ti piacciono. Nel "perché" c'è quanta gestione c'è.</p>
+        <div class="rp-scroll">
+          <table class="rp-table rp-corta" data-source="offerte" data-row-key="id">
+            <thead><tr><th data-field="data">Trovata</th><th data-field="ruolo">Ruolo</th><th data-field="azienda">Azienda</th><th data-field="citta">Città</th><th data-field="lingua">Lingua</th><th data-field="stipendio">Stipendio</th><th data-field="esperienza">Esperienza</th><th data-field="tipo">Tipo</th><th data-field="perche">Perché è adatta</th></tr></thead>
+            <tbody data-draw="offerte" data-sezione="Gestione" data-con-lingua="1"></tbody>
+          </table>
+        </div>
+        <button type="button" class="rp-link rp-mostra">Mostra tutto / meno</button>
+        <p class="rp-empty" data-vuoto-offerte="Gestione" hidden>Nessuna offerta con gestione per ora: le cerca il giro di ogni mattina (dal 2/12).</p>
+      </div>
+      <div class="rp-sec" id="lavoro-italia" role="tabpanel" aria-labelledby="sub-italia" hidden>
         <p class="rp-sub">Progettista meccanico, mechanical design, project, product, application engineer, R&amp;D. Meglio Lombardia e zone vicine, ma va bene tutta Italia. RAL dichiarata o stimata con la fonte.</p>
         <div class="rp-scroll">
           <table class="rp-table rp-corta" data-source="offerte" data-row-key="id">
@@ -1902,7 +1915,7 @@
     const bott = document.querySelectorAll('.rp-tab[data-sotto]');
     let ok = false;
     bott.forEach((b) => { if (b.dataset.sotto === id) ok = true; });
-    if (!ok) id = 'italia';
+    if (!ok) id = 'gestione';
     bott.forEach((b) => {
       const on = b.dataset.sotto === id;
       b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -1912,7 +1925,7 @@
     });
   };
   document.querySelectorAll('.rp-tab[data-sotto]').forEach((b) => b.addEventListener('click', () => window.rpSotto(b.dataset.sotto)));
-  { const h = (location.hash || '').replace('#', ''); window.rpSotto(['italia', 'estero', 'spazio'].includes(h) ? h : 'italia'); }
+  { const h = (location.hash || '').replace('#', ''); window.rpSotto(['gestione', 'italia', 'estero', 'spazio'].includes(h) ? h : 'gestione'); }
   // Sotto-schede delle email (19/11/2026): Siti di esempio, Altre email.
   window.rpSottoEmail = (id) => {
     document.querySelectorAll('.rp-tab[data-sotto-email]').forEach((b) => {
