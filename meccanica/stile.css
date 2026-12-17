@@ -83,4 +83,7 @@ summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
 .decisione { margin-top: 12px; display: grid; gap: 8px; }
 .scelta { width: 100%; background: var(--sfondo); border: 1px solid var(--bordo); color: var(--testo); text-align: left; justify-content: flex-start; }
 .giudizio { border-left: 4px solid var(--accento); padding: 8px 12px; margin: 12px 0; background: var(--sfondo); border-radius: 0 12px 12px 0; }
+.spiega { margin-top: 14px; }
+textarea { font: inherit; width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--bordo); background: var(--sfondo); color: var(--testo); margin-top: 6px; resize: vertical; min-height: 96px; }
+.tua { border-left: 4px solid var(--l2); padding: 8px 12px; margin: 12px 0; background: var(--sfondo); border-radius: 0 12px 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .novita { background: var(--accento); color: var(--accento-testo); border-radius: 12px; padding: 10px 12px; font-weight: 600; margin: 12px 0; }

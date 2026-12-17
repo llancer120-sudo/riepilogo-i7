@@ -10,7 +10,7 @@
 
   // ---------- stato ----------
   function nuovoStato() {
-    return { nome: '', creato: oggi(), test: null, profilo: {}, sbloccati: [BLOCCHI[0].id], storico: [], ripassi: [], giorni: [], corrente: null };
+    return { nome: '', creato: oggi(), test: null, profilo: {}, sbloccati: [BLOCCHI[0].id], storico: [], ripassi: [], giorni: [], corrente: null, spiegazioni: [] };
   }
   function carica() {
     try { const s = JSON.parse(localStorage.getItem(CHIAVE)); if (s && s.profilo) return Object.assign(nuovoStato(), s); } catch (e) { /* niente */ }
@@ -136,6 +136,7 @@
 
   // ---------- schermate ----------
   function mostra(html) { $app.innerHTML = html; window.scrollTo(0, 0); }
+  function vaiA(sel) { const el = $app.querySelector(sel); if (el) el.scrollIntoView({ block: 'start' }); }
 
   function benvenuto() {
     mostra(`<section class="carta centro">
@@ -202,6 +203,8 @@
     const sr = serie();
     const schemi = S.storico.slice(-40).filter((s) => s.s === 0 || s.s === 1);
     const schemiTxt = schemi.length >= 3 ? `Schemi giusti nelle ultime ${schemi.length} prove: ${Math.round(schemi.filter((s) => s.s === 1).length / schemi.length * 100)}%.` : '';
+    const spieg = S.storico.slice(-40).filter((s) => typeof s.a === 'number');
+    const spiegTxt = spieg.length >= 3 ? `Spiegazioni giuste secondo te nelle ultime ${spieg.length}: ${Math.round(spieg.reduce((t, s) => t + s.a, 0) / spieg.length * 100)}%.` : '';
     mostra(`<section class="carta">
       <div class="riga-alta"><h1>Ciao${S.nome ? ' ' + esc(S.nome) : ''}</h1><button class="icona" id="impo" aria-label="Impostazioni">${iconaImpo()}</button></div>
       <div class="numeri">
@@ -211,6 +214,7 @@
       </div>
       <button class="pieno grande" id="vai">${S.corrente && !S.corrente.chiuso ? 'Riprendi l\'esercizio' : 'Esercizio'}</button>
       ${schemiTxt ? `<p class="piccolo">${schemiTxt}</p>` : ''}
+      ${spiegTxt ? `<p class="piccolo">${spiegTxt}</p>` : ''}
       ${deboli.length ? `<p class="piccolo">Dove sbagli più spesso: ${deboli.map((m) => esc(m.titolo)).join(' · ')}. Torneranno con numeri nuovi.</p>` : ''}
     </section>
     <h3 class="titoletto">Il tuo percorso</h3>
@@ -307,16 +311,50 @@
     if (c.chiuso || !c.decisione) {
       if (!c.chiuso) chiudi(c.risolto ? 'giusto' : 'sbagliato');
       const decTxt = c.decisione ? (c.decisa === c.decisione.giusta ? '<div class="ok">Decisione giusta.</div>' : `<div class="avviso">Decisione: la risposta era "${esc(c.decisione.opzioni[c.decisione.giusta])}".</div>`) : '';
-      fine = `${decTxt}<div class="giudizio"><b>Da progettista.</b> ${esc(c.giudizio)}</div>
-        ${c.novita ? `<div class="novita">${esc(c.novita)}</div>` : ''}
-        <div class="bottoni"><button class="pieno" id="prossimo">Prossimo esercizio</button><button class="vuoto" id="casa">Percorso</button></div>`;
+      if (!c.spiegato) {
+        // Passo "spiegalo tu" (dal 17/12/2026): spiegando trovi da solo cosa non hai capito.
+        // Il giudizio del progettista si vede solo dopo, per confrontarlo. Non cambia il livello.
+        fine = `${decTxt}<div class="spiega"><p class="richiesta">Spiegalo tu, in due righe: che cosa hai calcolato, perché si fa così e quale dato pesa di più sul risultato?</p>
+          <textarea id="spiegaTxt" rows="4" maxlength="600" placeholder="Con parole tue, come lo diresti a un collega. Se vuoi allenarti, scrivilo in inglese."></textarea>
+          <p id="spiegaMsg" class="piccolo"></p>
+          <div class="bottoni"><button class="pieno" id="confronta">Confronta con il progettista</button><button class="vuoto" id="saltaSpiega">Salta</button></div></div>`;
+      } else {
+        const tua = c.spiegazione ? `<div class="tua"><b>La tua spiegazione.</b> ${esc(c.spiegazione)}</div>` : '';
+        const voto = c.spiegazione && c.autovoto == null ? `<div class="decisione"><p class="richiesta">Confrontale: nella tua c'era il punto giusto?</p>
+          <button class="scelta" data-av="1">Sì</button><button class="scelta" data-av="0.5">In parte</button><button class="scelta" data-av="0">No, mi mancava</button></div>` : '';
+        const votoTxt = c.autovoto == null ? '' : `<p class="piccolo">${c.autovoto === 1 ? 'Bene: l\'hai spiegato giusto.' : c.autovoto === 0.5 ? 'In parte: rileggi il giudizio, è lì che c\'è da capire.' : 'Questo è il punto da capire: tornerà con numeri nuovi.'}</p>`;
+        fine = `${decTxt}${tua}<div class="giudizio"><b>Da progettista.</b> ${esc(c.giudizio)}</div>${voto}${votoTxt}
+          ${c.novita ? `<div class="novita">${esc(c.novita)}</div>` : ''}
+          <div class="bottoni"><button class="pieno" id="prossimo">Prossimo esercizio</button><button class="vuoto" id="casa">Percorso</button></div>`;
+      }
     }
     return testa + passi + dec + fine;
   }
 
   function collegaDecisione(c) {
-    $app.querySelectorAll('.scelta').forEach((el) => {
+    $app.querySelectorAll('.scelta[data-i]').forEach((el) => {
       el.onclick = () => { c.decisa = Number(el.dataset.i); chiudi(c.risolto ? 'giusto' : 'sbagliato'); esercizio(); };
+    });
+    const ultima = () => S.storico[S.storico.length - 1];
+    const cf = document.getElementById('confronta');
+    if (cf) cf.onclick = () => {
+      const t = document.getElementById('spiegaTxt').value.trim().slice(0, 600);
+      if (t.length < 10) { document.getElementById('spiegaMsg').textContent = 'Scrivi almeno una frase, anche corta. Se non ti va, premi Salta.'; return; }
+      c.spiegato = true; c.spiegazione = t;
+      if (ultima() && ultima().m === c.modello) ultima().x = 1;
+      S.spiegazioni = (S.spiegazioni || []).concat({ g: oggi(), m: c.modello, t }).slice(-50);
+      salva(); esercizio(); vaiA('.tua');
+    };
+    const sk = document.getElementById('saltaSpiega');
+    if (sk) sk.onclick = () => { c.spiegato = true; c.spiegazione = ''; salva(); esercizio(); vaiA('.giudizio'); };
+    $app.querySelectorAll('[data-av]').forEach((el) => {
+      el.onclick = () => {
+        c.autovoto = Number(el.dataset.av);
+        if (ultima() && ultima().m === c.modello) ultima().a = c.autovoto;
+        const sp = (S.spiegazioni || [])[S.spiegazioni.length - 1];
+        if (sp && sp.m === c.modello) sp.a = c.autovoto;
+        salva(); esercizio(); vaiA('.tua');
+      };
     });
     const p = document.getElementById('prossimo');
     if (p) p.onclick = () => { scegli(); esercizio(); };
