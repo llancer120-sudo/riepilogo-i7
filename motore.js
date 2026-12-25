@@ -112,6 +112,7 @@
       }
     }
     disegnaEmergenza();
+    disegnaClash();
     controllaEta();
   }
 
@@ -192,6 +193,155 @@
         if (!spento && es.textContent.startsWith('L\'i9 è spento')) es.textContent = '';
       }
     });
+  }
+
+  // ---------- telecomando del bot Clash (25/12/2026), nella scheda Salute PC i7 ----------
+  // Luca: "pulsanti per fermare o dare un periodo di pausa al bot, per 1 villaggio o l'altro o tutti e 2
+  // e per cambiare gli attacchi all'ora". Comandi firmati come quelli di emergenza, ma con "clash-i7|" + password;
+  // sull'i7 li esegue progetti\clash-bot\telecomando.py, che risponde nello stesso canale con "stato|{...}".
+  let clashStato = null, clashTimer = null, clashUltimoCarico = 0;
+  async function mandaClash(azione) {
+    const cl = pacchetto && pacchetto.clash;
+    if (!cl || !cl.topic || !pwAttuale) throw new Error('canale del bot non pronto: ricarica la pagina');
+    const enc = new TextEncoder();
+    const chiaveRaw = await crypto.subtle.digest('SHA-256', enc.encode('clash-i7|' + pwAttuale));
+    const chiave = await crypto.subtle.importKey('raw', chiaveRaw, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+    const ts = Math.floor(Date.now() / 1000);
+    const nonce = hex(crypto.getRandomValues(new Uint8Array(12)));
+    const firma = hex(await crypto.subtle.sign('HMAC', chiave, enc.encode(azione + '|' + ts + '|' + nonce)));
+    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(cl.topic), {method: 'POST', body: azione + '|' + ts + '|' + nonce + '|' + firma});
+    if (!r.ok) throw new Error('ntfy ' + r.status);
+  }
+  async function caricaStatoClash() {
+    const cl = pacchetto && pacchetto.clash;
+    if (!cl || !cl.topic) return;
+    clashUltimoCarico = Date.now();
+    try {
+      const r = await fetch('https://ntfy.sh/' + encodeURIComponent(cl.topic) + '/json?poll=1&since=3h', {cache: 'no-store'});
+      if (!r.ok) return;
+      const righe = (await r.text()).split('\n').filter(Boolean);
+      for (let i = righe.length - 1; i >= 0; i--) {
+        let m; try { m = JSON.parse(righe[i]); } catch (e) { continue; }
+        const t = (m.message || '');
+        if (t.startsWith('stato|{')) { try { clashStato = JSON.parse(t.slice(6)); } catch (e) { /* niente */ } break; }
+      }
+    } catch (e) { /* rete assente: riprova al giro dopo */ }
+    mostraStatoClash();
+  }
+  const clashNum = (n) => (n == null ? '—' : Number(n).toLocaleString('it-IT'));
+  function mostraStatoClash() {
+    const box = document.getElementById('clash-box');
+    if (!box) return;
+    const s = clashStato;
+    const riga = box.querySelector('[data-clash="stato"]');
+    const det = box.querySelector('[data-clash="dettagli"]');
+    if (!s) { riga.textContent = 'Stato del bot non ancora arrivato (il PC lo manda ogni 5 minuti).'; det.textContent = ''; return; }
+    const quando = String(s.quando || '').slice(11, 16);
+    const vecchio = s.quando ? (Date.now() - new Date(String(s.quando).replace(' ', 'T'))) > 12 * 60 * 1000 : true;
+    let testo, tono;
+    if (s.fermo) { testo = 'Fermo'; tono = 'rp-bad'; }
+    else if (s.pausa_fino) { testo = 'In pausa fino alle ' + String(s.pausa_fino).slice(11, 16); tono = 'rp-warn'; }
+    else if (s.acceso) { testo = 'Acceso'; tono = 'rp-ok'; }
+    else { testo = 'Spento'; tono = 'rp-bad'; }
+    riga.replaceChildren();
+    const pill = document.createElement('span'); pill.className = 'rp-pill ' + tono; pill.textContent = testo;
+    const info = document.createElement('span');
+    info.textContent = ' · villaggio ' + (s.villaggio === 'entrambi' ? 'tutti e due' : s.villaggio) + ' · ' + (s.attacchi_ora || '—') +
+      ' attacchi all\'ora · ' + (s.attacchi_oggi || 0) + ' attacchi oggi' + (s.lavora_12_22_oggi ? ' · oggi lavora anche 12–22' : ' · pausa 12–22') +
+      ' · aggiornato alle ' + quando + (vecchio ? ' (vecchio: il telecomando dell\'i7 non risponde?)' : '');
+    riga.append(pill, info);
+    const r = s.risorse || {};
+    det.textContent = 'Oro ' + clashNum(r.oro) + ' · elisir ' + clashNum(r.elisir) + ' · nero ' + clashNum(r.elisir_nero) +
+      ' · costruttori liberi ' + (r.costruttori_liberi == null ? '—' : r.costruttori_liberi + '/' + r.costruttori_totali) +
+      (s.ultima ? '\nUltima riga: ' + s.ultima : '');
+    box.querySelectorAll('button[data-azione]').forEach((b) => {
+      const a = b.dataset.azione;
+      const attivo = (a === 'villaggio-' + s.villaggio) || (a === 'attacchi-' + s.attacchi_ora) ||
+        (a === 'giorno-si' && s.lavora_12_22_oggi) || (a === 'giorno-no' && !s.lavora_12_22_oggi);
+      b.style.background = attivo ? 'var(--color-fg)' : 'transparent';
+      b.style.color = attivo ? 'var(--color-bg)' : 'var(--color-fg)';
+    });
+    const esito = box.querySelector('[data-clash="esito"]');
+    if (s.esito && esito.dataset.aspetto === '1') { esito.textContent = 'Fatto: ' + s.esito; esito.dataset.aspetto = ''; }
+  }
+  function costruisciClash() {
+    const box = document.createElement('div');
+    box.id = 'clash-box';
+    box.className = 'rp-card';
+    box.style.cssText = 'margin:12px 0 20px;padding:16px;border:1px solid var(--color-border-line);border-radius:10px;background:var(--color-panel);';
+    const h = document.createElement('h2'); h.className = 'rp-h2'; h.textContent = 'Bot Clash of Clans'; h.style.marginTop = '0';
+    const st = document.createElement('p'); st.dataset.clash = 'stato'; st.style.margin = '6px 0';
+    const det = document.createElement('p'); det.dataset.clash = 'dettagli'; det.className = 'rp-sub'; det.style.cssText = 'margin:4px 0 12px;white-space:pre-line;';
+    const esito = document.createElement('p'); esito.dataset.clash = 'esito'; esito.className = 'rp-muted'; esito.style.margin = '8px 0 0';
+    const premi = async (azione, domanda) => {
+      if (domanda && !confirm(domanda)) return;
+      esito.textContent = 'Invio…';
+      try {
+        await mandaClash(azione);
+        esito.dataset.aspetto = '1';
+        esito.textContent = 'Comando inviato: l\'i7 lo esegue entro un minuto.';
+        [8000, 20000, 40000, 70000].forEach((ms) => setTimeout(caricaStatoClash, ms));
+      } catch (e) { esito.textContent = 'Comando non inviato (' + (e.message || e) + '): riprova.'; }
+    };
+    const riga = (titolo, bottoni) => {
+      const d = document.createElement('div');
+      d.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0;';
+      const t = document.createElement('span'); t.textContent = titolo; t.style.cssText = 'font-weight:600;min-width:130px;';
+      d.append(t);
+      bottoni.forEach(([azione, testo, domanda, colore]) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = testo; b.dataset.azione = azione;
+        b.style.cssText = 'padding:8px 14px;border-radius:8px;border:1px solid ' + (colore || 'var(--color-border-line)') +
+          ';background:transparent;color:' + (colore || 'var(--color-fg)') + ';font:inherit;font-weight:600;cursor:pointer;';
+        b.onclick = () => premi(azione, domanda);
+        d.append(b);
+      });
+      return d;
+    };
+    const attacchiLibero = document.createElement('span');
+    attacchiLibero.style.cssText = 'display:inline-flex;gap:6px;align-items:center;';
+    const inp = document.createElement('input'); inp.type = 'number'; inp.min = '1'; inp.max = '40'; inp.placeholder = 'altro';
+    inp.style.cssText = 'width:72px;padding:8px;border-radius:8px;border:1px solid var(--color-border-line);background:var(--color-bg);color:var(--color-fg);font:inherit;';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'Imposta';
+    ok.style.cssText = 'padding:8px 12px;border-radius:8px;border:1px solid var(--color-border-line);background:transparent;color:var(--color-fg);font:inherit;cursor:pointer;';
+    ok.onclick = () => { const n = parseInt(inp.value, 10); if (n >= 1 && n <= 40) premi('attacchi-' + n); else esito.textContent = 'Scrivi un numero da 1 a 40.'; };
+    attacchiLibero.append(inp, ok);
+    const rigaAttacchi = riga('Attacchi all\'ora', [['attacchi-10', '10'], ['attacchi-20', '20'], ['attacchi-30', '30'], ['attacchi-40', '40']]);
+    rigaAttacchi.append(attacchiLibero);
+    box.append(h, st, det,
+      riga('Bot', [['ferma', 'Ferma', 'Fermare il bot?\n\nFinisce l\'attacco in corso e si spegne. Riparte solo quando premi Riparti.', 'var(--color-bad)'],
+                   ['riparti', 'Riparti', null, 'var(--color-ok)'], ['stato', 'Aggiorna stato']]),
+      riga('Pausa', [['pausa-30', '30 min'], ['pausa-60', '1 ora'], ['pausa-120', '2 ore'], ['pausa-240', '4 ore'], ['pausa-480', '8 ore']]),
+      riga('Villaggio', [['villaggio-1', 'Villaggio 1'], ['villaggio-2', 'Villaggio 2'], ['villaggio-entrambi', 'Tutti e due']]),
+      rigaAttacchi,
+      riga('Fascia 12–22', [['giorno-si', 'Oggi lavora anche 12–22'], ['giorno-no', 'Oggi rispetta la pausa']]),
+      esito);
+    const nota = document.createElement('p'); nota.className = 'rp-sub'; nota.style.margin = '10px 0 0';
+    nota.textContent = 'Villaggio 1 = BARE MINIMUM. Il bot non cambia account da solo: con "Villaggio 2" o "Tutti e due" gioca sul villaggio che trovi aperto in BlueStacks, e se è aperto quello sbagliato aspetta. La pausa e Ferma valgono dopo l\'attacco in corso. Mai gemme.';
+    box.append(nota);
+    return box;
+  }
+  function disegnaClash() {
+    const cl = pacchetto && pacchetto.clash;
+    let box = document.getElementById('clash-box');
+    if (!cl || !cl.topic || !pwAttuale) { if (box) box.hidden = true; return; }
+    if (!box) {
+      const pannello = document.getElementById('salute');
+      if (!pannello) return;
+      box = costruisciClash();
+      const titolo = pannello.querySelector('.rp-h2');
+      const dopo = titolo ? titolo.closest('header, div') : null;
+      if (dopo && dopo.parentNode === pannello) pannello.insertBefore(box, dopo.nextSibling); else pannello.prepend(box);
+    }
+    box.hidden = false;
+    if (!clashTimer) {
+      clashTimer = setInterval(() => {
+        const p = document.getElementById('salute');
+        if (p && !p.hidden && !document.hidden && Date.now() - clashUltimoCarico > 14000) caricaStatoClash();
+      }, 15000);
+      caricaStatoClash();
+    }
+    mostraStatoClash();
   }
 
   // ---------- esiti della scheda Chiamate (19/11/2026): ✓ / ✗ e note ----------
