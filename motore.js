@@ -197,35 +197,42 @@
 
   // ---------- telecomando del bot Clash (25/12/2026), nella scheda Salute PC i7 ----------
   // Luca: "pulsanti per fermare o dare un periodo di pausa al bot, per 1 villaggio o l'altro o tutti e 2
-  // e per cambiare gli attacchi all'ora". Comandi firmati come quelli di emergenza, ma con "clash-i7|" + password;
+  // e per cambiare gli attacchi all'ora". Comandi firmati con la chiave a caso che arriva nei dati cifrati (1/1/2027);
   // sull'i7 li esegue progetti\clash-bot\telecomando.py, che risponde nello stesso canale con "stato|{...}".
   let clashStato = null, clashTimer = null, clashUltimoCarico = 0;
   async function mandaClash(azione) {
     const cl = pacchetto && pacchetto.clash;
-    if (!cl || !cl.topic || !pwAttuale) throw new Error('canale del bot non pronto: ricarica la pagina');
+    if (!cl || !cl.topic || !cl.chiave || !pwAttuale) throw new Error('canale del bot non pronto: ricarica la pagina');
     const enc = new TextEncoder();
-    const chiaveRaw = await crypto.subtle.digest('SHA-256', enc.encode('clash-i7|' + pwAttuale));
+    const chiaveRaw = new Uint8Array(cl.chiave.match(/../g).map((x) => parseInt(x, 16)));
     const chiave = await crypto.subtle.importKey('raw', chiaveRaw, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
     const ts = Math.floor(Date.now() / 1000);
     const nonce = hex(crypto.getRandomValues(new Uint8Array(12)));
     const firma = hex(await crypto.subtle.sign('HMAC', chiave, enc.encode(azione + '|' + ts + '|' + nonce)));
-    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(cl.topic), {method: 'POST', body: azione + '|' + ts + '|' + nonce + '|' + firma});
-    if (!r.ok) throw new Error('ntfy ' + r.status);
+    // ntfy.sh rifiuta gli invii dalle pagine web: si manda a tutti i server di canale.json, basta che uno risponda.
+    // Il PC riconosce il doppione dal numero a caso.
+    const esiti = await Promise.allSettled(cl.server.map(async (s) => {
+      const r = await fetch('https://' + s + '/' + encodeURIComponent(cl.topic), {method: 'POST', body: azione + '|' + ts + '|' + nonce + '|' + firma, signal: AbortSignal.timeout(12000)});
+      if (!r.ok) throw new Error(s + ' ' + r.status);
+    }));
+    if (!esiti.some((e) => e.status === 'fulfilled')) throw new Error(esiti.map((e) => e.reason && e.reason.message).join(', '));
   }
   async function caricaStatoClash() {
     const cl = pacchetto && pacchetto.clash;
-    if (!cl || !cl.topic) return;
+    if (!cl || !cl.topic || !cl.server) return;
     clashUltimoCarico = Date.now();
-    try {
-      const r = await fetch('https://ntfy.sh/' + encodeURIComponent(cl.topic) + '/json?poll=1&since=3h', {cache: 'no-store'});
+    await Promise.allSettled(cl.server.map(async (s) => {
+      const r = await fetch('https://' + s + '/' + encodeURIComponent(cl.topic) + '/json?poll=1&since=3h', {cache: 'no-store', signal: AbortSignal.timeout(12000)});
       if (!r.ok) return;
       const righe = (await r.text()).split('\n').filter(Boolean);
       for (let i = righe.length - 1; i >= 0; i--) {
         let m; try { m = JSON.parse(righe[i]); } catch (e) { continue; }
         const t = (m.message || '');
-        if (t.startsWith('stato|{')) { try { clashStato = JSON.parse(t.slice(6)); } catch (e) { /* niente */ } break; }
+        if (!t.startsWith('stato|{')) continue;
+        try { const st = JSON.parse(t.slice(6)); if (!clashStato || String(st.quando) >= String(clashStato.quando)) clashStato = st; } catch (e) { /* niente */ }
+        break;
       }
-    } catch (e) { /* rete assente: riprova al giro dopo */ }
+    }));
     mostraStatoClash();
   }
   const clashNum = (n) => (n == null ? '—' : Number(n).toLocaleString('it-IT'));
@@ -235,9 +242,9 @@
     const s = clashStato;
     const riga = box.querySelector('[data-clash="stato"]');
     const det = box.querySelector('[data-clash="dettagli"]');
-    if (!s) { riga.textContent = 'Stato del bot non ancora arrivato (il PC lo manda ogni 5 minuti).'; det.textContent = ''; return; }
+    if (!s) { riga.textContent = 'Stato del bot non ancora arrivato (il PC lo manda ogni 20 minuti).'; det.textContent = ''; return; }
     const quando = String(s.quando || '').slice(11, 16);
-    const vecchio = s.quando ? (Date.now() - new Date(String(s.quando).replace(' ', 'T'))) > 12 * 60 * 1000 : true;
+    const vecchio = s.quando ? (Date.now() - new Date(String(s.quando).replace(' ', 'T'))) > 25 * 60 * 1000 : true;
     let testo, tono;
     if (s.fermo) { testo = 'Fermo'; tono = 'rp-bad'; }
     else if (s.pausa_fino) { testo = 'In pausa fino alle ' + String(s.pausa_fino).slice(11, 16); tono = 'rp-warn'; }
